@@ -4,13 +4,45 @@
 void fetch(CPU *cpu)
 {
     uint64_t byte0 = read_mem(cpu, cpu->pc, 1);
+    cpu->valP = cpu->pc + 1;
+    cpu->rA = cpu->rB = RNONE, cpu->valC = 0;
+    
     if (cpu->stat != AOK) return;
     cpu->icode = (int)(byte0 >> 4);
     cpu->ifun = (int)(byte0 & 15);
 
-    /* TODO: 校验指令和寄存器编码，处理 halt，读取寄存器字节和立即数，计算 valP。
-       完成实现后删除下面的占位状态。 */
-    cpu->stat = INS;
+    if (cpu->icode > 0xb) {cpu->stat = INS; return;}
+    
+    if (cpu->icode == I_RRMOVQ || cpu->icode == I_IRMOVQ || cpu->icode == I_RMMOVQ || cpu->icode == I_MRMOVQ || cpu->icode == I_ALU || cpu->icode == I_PUSHQ || cpu->icode == I_POPQ)
+    {
+        uint64_t byte1 = read_mem(cpu, cpu->valP, 1);
+        cpu->valP += 1;
+        if (cpu->stat != AOK) return;
+
+        cpu->rA = (int)(byte1 >> 4);
+        cpu->rB = (int)(byte1 & 15);
+    }
+
+    if (cpu->icode == I_IRMOVQ || cpu->icode == I_RMMOVQ || cpu->icode == I_MRMOVQ || cpu->icode == I_JMP || cpu->icode == I_CALL)
+    {
+        uint64_t qword = read_mem(cpu, cpu->valP, 8);
+        cpu->valP += 8;
+        if (cpu->stat != AOK) return;
+        
+        cpu->valC = qword;
+    }
+
+    if (cpu->icode == I_RRMOVQ || cpu->icode == I_JMP) cpu->stat = 0 <= cpu->ifun && cpu->ifun <= 6 ? cpu->stat : INS;
+    else if (cpu->icode == I_ALU)                      cpu->stat = 0 <= cpu->ifun && cpu->ifun <= 3 ? cpu->stat : INS;
+    else                                               cpu->stat = cpu->ifun == 0 ? cpu->stat : INS;
+    if (cpu->stat != AOK) return;
+
+    if (cpu->icode == I_RRMOVQ || cpu->icode == I_RMMOVQ || cpu->icode == I_MRMOVQ || cpu->icode == I_ALU)  cpu->stat = cpu->rA != RNONE && cpu->rB != RNONE ? cpu->stat : INS;
+    else if (cpu->icode == I_PUSHQ || cpu->icode == I_POPQ)                                                 cpu->stat = cpu->rA != RNONE && cpu->rB == RNONE ? cpu->stat : INS;
+    else if (cpu->icode == I_IRMOVQ)                                                                        cpu->stat = cpu->rA == RNONE && cpu->rB != RNONE ? cpu->stat : INS;
+    if (cpu->stat != AOK) return;
+
+    if (cpu->icode == I_HALT) cpu->stat = HLT;
 }
 
 void decode(CPU *cpu)
