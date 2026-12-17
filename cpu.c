@@ -94,10 +94,43 @@ void decode(CPU *cpu)
 
 void execute(CPU *cpu)
 {
-    /* TODO: 选择 ALU 操作数并计算 valE。OPq 更新 ZF、SF、OF。
-       条件传送和跳转使用 check_cond 计算 cnd。使用无符号运算实现 64 位回绕。 */
-    cpu->valE = 0;
-    cpu->cnd = 0;
+    cpu->valE = 0, cpu->cnd = 0;
+    
+    switch (cpu->icode)
+    {
+    case I_RRMOVQ:
+        cpu->valE = cpu->valA;
+        cpu->cnd = check_cond(cpu, cpu->ifun);
+        break;
+    case I_IRMOVQ:
+        cpu->valE = cpu->valC;
+        break;
+    case I_RMMOVQ: case I_MRMOVQ:
+        cpu->valE = cpu->valB + cpu->valC;
+        break;
+    case I_ALU:
+        switch (cpu->ifun)
+        {
+        case 0: cpu->valE = cpu->valB + cpu->valA; break;
+        case 1: cpu->valE = cpu->valB - cpu->valA; break;
+        case 2: cpu->valE = cpu->valB & cpu->valA; break;
+        case 3: cpu->valE = cpu->valB ^ cpu->valA; break;
+        }
+        int signA = (int64_t)cpu->valA < 0, signB = (int64_t)cpu->valB < 0, signE = (int64_t)cpu->valE < 0;
+        cpu->zf = cpu->valE == 0;
+        cpu->sf = signE;
+        cpu->of = (signA == signB) && (signE != signA);
+        break;
+    case I_JMP:
+        cpu->cnd = check_cond(cpu, cpu->ifun);
+        break;
+    case I_CALL: case I_PUSHQ:
+        cpu->valE = cpu->valB - 8;
+        break;
+    case I_RET: case I_POPQ:
+        cpu->valE = cpu->valB + 8;
+        break;
+    }
 }
 
 void memory_stage(CPU *cpu)
