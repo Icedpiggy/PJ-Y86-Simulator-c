@@ -32,14 +32,32 @@ void fetch(CPU *cpu)
         cpu->valC = qword;
     }
 
-    if (cpu->icode == I_RRMOVQ || cpu->icode == I_JMP) cpu->stat = 0 <= cpu->ifun && cpu->ifun <= 6 ? cpu->stat : INS;
-    else if (cpu->icode == I_ALU)                      cpu->stat = 0 <= cpu->ifun && cpu->ifun <= 3 ? cpu->stat : INS;
-    else                                               cpu->stat = cpu->ifun == 0 ? cpu->stat : INS;
+    switch (cpu->icode)
+    {
+    case I_RRMOVQ: case I_JMP:
+        cpu->stat = 0 <= cpu->ifun && cpu->ifun <= 6 ? cpu->stat : INS;
+        break;
+    case I_ALU:
+        cpu->stat = 0 <= cpu->ifun && cpu->ifun <= 3 ? cpu->stat : INS;
+        break;
+    default:
+        cpu->stat = cpu->ifun == 0 ? cpu->stat : INS;
+        break;
+    }
     if (cpu->stat != AOK) return;
 
-    if (cpu->icode == I_RRMOVQ || cpu->icode == I_RMMOVQ || cpu->icode == I_MRMOVQ || cpu->icode == I_ALU)  cpu->stat = cpu->rA != RNONE && cpu->rB != RNONE ? cpu->stat : INS;
-    else if (cpu->icode == I_PUSHQ || cpu->icode == I_POPQ)                                                 cpu->stat = cpu->rA != RNONE && cpu->rB == RNONE ? cpu->stat : INS;
-    else if (cpu->icode == I_IRMOVQ)                                                                        cpu->stat = cpu->rA == RNONE && cpu->rB != RNONE ? cpu->stat : INS;
+    switch (cpu->icode)
+    {
+    case I_RRMOVQ: case I_RMMOVQ: case I_MRMOVQ: case I_ALU:
+        cpu->stat = cpu->rA != RNONE && cpu->rB != RNONE ? cpu->stat : INS;
+        break;
+    case I_PUSHQ: case I_POPQ:
+        cpu->stat = cpu->rA != RNONE && cpu->rB == RNONE ? cpu->stat : INS;
+        break;
+    case I_IRMOVQ:
+        cpu->stat = cpu->rA == RNONE && cpu->rB != RNONE ? cpu->stat : INS;
+        break;
+    }
     if (cpu->stat != AOK) return;
 
     if (cpu->icode == I_HALT) cpu->stat = HLT;
@@ -47,9 +65,31 @@ void fetch(CPU *cpu)
 
 void decode(CPU *cpu)
 {
-    /* TODO: 根据指令选择源寄存器，将读取的值写入 valA 和 valB。
-       栈操作隐式使用 RSP，RNONE 对应的值为 0。 */
-    (void)cpu;
+    cpu->reg[RNONE] = 0, cpu->valA = 0, cpu->valB = 0;
+    
+    switch (cpu->icode)
+    {
+    case I_RRMOVQ:
+        cpu->valA = cpu->reg[cpu->rA];
+        break;
+     case I_MRMOVQ:
+        cpu->valB = cpu->reg[cpu->rB];
+        break;
+    case I_RMMOVQ: case I_ALU:
+        cpu->valA = cpu->reg[cpu->rA];
+        cpu->valB = cpu->reg[cpu->rB];
+        break;
+    case I_PUSHQ:
+        cpu->valA = cpu->reg[cpu->rA];
+        cpu->valB = cpu->reg[RSP];
+        break;
+    case I_POPQ: case I_RET:
+        cpu->valA = cpu->valB = cpu->reg[RSP];
+        break;
+    case I_CALL:
+        cpu->valB = cpu->reg[RSP];;
+        break;
+    }
 }
 
 void execute(CPU *cpu)
