@@ -87,7 +87,7 @@ void decode(CPU *cpu)
         cpu->valA = cpu->valB = cpu->reg[RSP];
         break;
     case I_CALL:
-        cpu->valB = cpu->reg[RSP];;
+        cpu->valB = cpu->reg[RSP];
         break;
     }
 }
@@ -135,9 +135,29 @@ void execute(CPU *cpu)
 
 void memory_stage(CPU *cpu)
 {
-    /* TODO: 根据指令访问内存。pushq 写入 valA，call 写入 valP。
-       读取操作将结果写入 valM，使用 read_mem 和 write_mem 检查地址。 */
     cpu->valM = 0;
+
+    switch (cpu->icode)
+    {
+    case I_RMMOVQ:
+        write_mem(cpu, cpu->valE, 8, cpu->valA);
+        break;
+    case I_MRMOVQ:
+        cpu->valM = read_mem(cpu, cpu->valE, 8);
+        break;
+    case I_CALL:
+        write_mem(cpu, cpu->valE, 8, cpu->valP);
+        break;
+    case I_RET:
+        cpu->valM = read_mem(cpu, cpu->valA, 8);
+        break;
+    case I_PUSHQ:
+        write_mem(cpu, cpu->valE, 8, cpu->valA);
+        break;
+    case I_POPQ:
+        cpu->valM = read_mem(cpu, cpu->valA, 8);
+        break;
+    }
 }
 
 void write_back(CPU *cpu)
