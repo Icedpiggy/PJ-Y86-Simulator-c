@@ -119,7 +119,7 @@ void execute(CPU *cpu)
         int signA = (int64_t)cpu->valA < 0, signB = (int64_t)cpu->valB < 0, signE = (int64_t)cpu->valE < 0;
         cpu->zf = cpu->valE == 0;
         cpu->sf = signE;
-        cpu->of = (signA == signB) && (signE != signA);
+        cpu->of = cpu->ifun == 0 ? (signA == signB) && (signE != signA) : 0;
         break;
     case I_JMP:
         cpu->cnd = check_cond(cpu, cpu->ifun);
@@ -196,7 +196,7 @@ void update_pc(CPU *cpu)
         cpu->pc = cpu->cnd ? cpu->valC : cpu->valP;
         break;
     case I_CALL:
-        cpu->pc = cpu->valP;
+        cpu->pc = cpu->valC;
         break;
     case I_RET:
         cpu->pc = cpu->valM;
