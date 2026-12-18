@@ -190,6 +190,19 @@ void write_back(CPU *cpu)
 
 void update_pc(CPU *cpu)
 {
-    /* TODO: 按 call、条件跳转、ret 或顺序执行选择下一条指令的地址。 */
-    (void)cpu;
+    switch (cpu->icode)
+    {
+    case I_JMP:
+        cpu->pc = cpu->cnd ? cpu->valC : cpu->valP;
+        break;
+    case I_CALL:
+        cpu->pc = cpu->valP;
+        break;
+    case I_RET:
+        cpu->pc = cpu->valM;
+        break;
+    default:
+        cpu->pc = cpu->valP;
+        break;
+    }
 }
