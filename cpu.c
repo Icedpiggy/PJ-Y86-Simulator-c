@@ -162,9 +162,30 @@ void memory_stage(CPU *cpu)
 
 void write_back(CPU *cpu)
 {
-    /* TODO: 选择 dstE、dstM 并写入寄存器。
-       若两者均为 RSP，valM 应覆盖 valE。 */
-    (void)cpu;
+    switch (cpu->icode)
+    {
+    case I_RRMOVQ:
+        if (cpu->cnd) cpu->reg[cpu->rB] = cpu->valA;
+        break;
+    case I_IRMOVQ:
+        cpu->reg[cpu->rB] = cpu->valC;
+        break;
+    case I_MRMOVQ:
+        cpu->reg[cpu->rA] = cpu->valM;
+        break;
+    case I_ALU:
+        cpu->reg[cpu->rB] = cpu->valE;
+        break;
+    case I_CALL: case I_RET: case I_PUSHQ:
+        cpu->reg[RSP] = cpu->valE;
+        break;
+    case I_POPQ:
+        cpu->reg[RSP] = cpu->valE;
+        cpu->reg[cpu->rA] = cpu->valM;
+        break;
+    }
+    
+    cpu->reg[RNONE] = 0;
 }
 
 void update_pc(CPU *cpu)
