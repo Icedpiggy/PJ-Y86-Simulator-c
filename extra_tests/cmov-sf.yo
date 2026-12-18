@@ -1,0 +1,18 @@
+                            | # cmov-sf - SF=1, OF=0, ZF=0: le/l/ne true; e/ge/g false.
+0x000: 30f0ffffffffffffffff | 	irmovq $-1, %rax
+0x00a: 6000                 | 	addq %rax, %rax
+0x00c: 30f1bb00000000000000 | 	irmovq $0xBB, %rcx
+0x016: 30f81111000000000000 | 	irmovq $0x1111, %r8
+0x020: 30f91111000000000000 | 	irmovq $0x1111, %r9
+0x02a: 30fa1111000000000000 | 	irmovq $0x1111, %r10
+0x034: 30fb1111000000000000 | 	irmovq $0x1111, %r11
+0x03e: 30fc1111000000000000 | 	irmovq $0x1111, %r12
+0x048: 30fd1111000000000000 | 	irmovq $0x1111, %r13
+0x052: 2118                 | 	cmovle %rcx, %r8
+0x054: 2219                 | 	cmovl %rcx, %r9
+0x056: 231a                 | 	cmove %rcx, %r10
+0x058: 241b                 | 	cmovne %rcx, %r11
+0x05a: 251c                 | 	cmovge %rcx, %r12
+0x05c: 261d                 | 	cmovg %rcx, %r13
+0x05e: 201e                 | 	rrmovq %rcx, %r14
+0x060: 00                   | 	halt

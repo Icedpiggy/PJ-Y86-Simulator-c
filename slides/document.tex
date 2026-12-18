@@ -1,0 +1,400 @@
+\documentclass[UTF8]{beamer}
+
+\usepackage{ctex}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usefonttheme[onlymath]{serif}
+
+\usetheme{Berlin}
+
+% ---- 视觉清理 ----
+% 去掉右下角导航符号
+\setbeamertemplate{navigation symbols}{}
+
+% 顶部 progress bar：保留 section 进度指示
+\setbeamertemplate{headline}{%
+	\begin{beamercolorbox}[wd=\paperwidth,ht=2.4ex,dp=1.1ex]{section in head/foot}%
+		\vskip1.5pt%
+		\insertsectionnavigationhorizontal{\paperwidth}{\hskip0.7em}{\hskip0.7em}%
+	\end{beamercolorbox}%
+}
+
+% 标题稍大、正文行距稍松
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setlength{\parskip}{0.15em}
+\setbeamertemplate{itemize/enumerate body begin}{\raggedright}
+
+% keyline / redline 提示框
+\newtcolorbox{keybox}{
+	enhanced,
+	breakable=false,
+	colback=blue!4,
+	colframe=blue!55!black,
+	boxrule=0pt,
+	leftrule=2pt,
+	arc=0pt,
+	outer arc=0pt,
+	left=6pt, right=6pt, top=3pt, bottom=3pt,
+	before skip=0.4em, after skip=0.4em,
+	fontupper=\small
+}
+\newtcolorbox{redbox}{
+	enhanced,
+	breakable=false,
+	colback=red!5,
+	colframe=red!65!black,
+	boxrule=0pt,
+	leftrule=2pt,
+	arc=0pt,
+	outer arc=0pt,
+	left=6pt, right=6pt, top=3pt, bottom=3pt,
+	before skip=0.4em, after skip=0.4em,
+	fontupper=\small
+}
+\newcommand{\kp}[1]{%
+	\noindent{\scriptsize\color{blue!55!black}#1}\par\vspace{0.3em}}
+\newcommand{\keyline}[1]{\begin{keybox}\raggedright #1\end{keybox}}
+\newcommand{\redline}[1]{\begin{redbox}\raggedright #1\end{redbox}}
+
+\lstdefinelanguage{Y86}{
+	morekeywords={irmovq,rrmovq,rmmovq,mrmovq,addq,subq,andq,xorq,jmp,jle,jl,je,jne,jge,jg,call,ret,pushq,popq,halt,nop},
+	morecomment=[l]{\#},
+}
+\lstset{
+	language=Y86,
+	basicstyle=\ttfamily\footnotesize,
+	keywordstyle=\color{blue!55!black}\bfseries,
+	commentstyle=\color{gray},
+	columns=fixed,
+	basewidth=0.5em,
+	keepspaces=true,
+	showstringspaces=false,
+	numbers=none,
+	frame=single,
+	rulecolor=\color{blue!25},
+	backgroundcolor=\color{blue!2},
+	xleftmargin=1em,
+	xrightmargin=1em,
+	framexleftmargin=0.5em,
+	framexrightmargin=0.5em,
+	breaklines=true,
+	tabsize=8,
+	aboveskip=0.2em,
+	belowskip=0.1em,
+}
+
+% 设置背景模板
+\setbeamertemplate{background}
+{%
+	\ifnum\value{page}>1\relax
+		\begin{tikzpicture}[remember picture, overlay]
+			\node[opacity=0.05] at (current page.center)
+			{
+				\includegraphics[width=0.7\paperwidth]{fdu.png}
+			};
+		\end{tikzpicture}%
+	\fi
+}
+
+\title[Y86-64 CPU 模拟器]{Y86-64 CPU 模拟器}
+\subtitle{复旦大学《计算机系统基础》PJ 汇报}
+\author{
+	林诗航\ 24300240228 \\
+	复旦大学\ 计算与智能创新学院\ 信息与计算科学
+}
+\titlegraphic{\includegraphics[width=2.0cm]{fdu.png}}
+\date{2026 年 12 月}
+
+\begin{document}
+
+% ========== 封面 ==========
+\begin{frame}
+	\titlepage
+\end{frame}
+
+% ========== 工具使用 ==========
+\begin{frame}[t]{工具使用}
+	\kp{说明 · 代码和报告是自己写的，DeepSeek 只用于查资料、生成额外测试和这份 beamer}
+	\begin{itemize}
+		\item 参考书：CS:APP 第四章；指令格式对照 Y86-64 Reference。
+		\item Deepseek-v4.1-flash：询问 \texttt{\%r15} 的处理方法是否与 ARM64 的恒零寄存器 \texttt{xzr} 一致，以及取指阶段对 \texttt{ifun} 与 \texttt{rA}, \texttt{rB} 为 \texttt{F} 情况的判定。
+		\item 额外测试：我写好所有代码之后，让 DeepSeek 生成一个独立的 \texttt{.py} 参考模拟器，用它生成 \texttt{extra\_tests/} 下 27 个用例的期望值。
+		\item 这份 beamer 也是基于 \texttt{report.md}，用 DeepSeek 生成的。
+	\end{itemize}
+	\keyline{课本没讲清楚的地方，先查资料，再用测试确认。}
+\end{frame}
+
+\section{指令与六阶段}
+
+% ========== 分类 ==========
+\begin{frame}[t]{我按访存方式把 12 条指令分成四类}
+	\kp{分类 · 我实现时按访存方式分四类；\texttt{halt} 与 \texttt{nop} 较特殊，所以单独一类}
+	\centering
+	{\small
+	\renewcommand{\arraystretch}{1.35}
+	\setlength{\tabcolsep}{6pt}
+	\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{7.2cm}@{}}
+		\toprule
+		\textbf{类别} & \textbf{指令} \\
+		\midrule
+		不需要访存 & \texttt{rrmovq}, \texttt{cmovXX}, \texttt{irmovq}, \texttt{addq}, \texttt{subq}, \texttt{andq}, \texttt{xorq}, \texttt{jmp}, \texttt{jXX} \\
+		仅操作栈 & \texttt{call}, \texttt{ret}, \texttt{pushq}, \texttt{popq} \\
+		任意访存 & \texttt{rmmovq}, \texttt{mrmovq} \\
+		较特殊 & \texttt{halt}, \texttt{nop} \\
+		\bottomrule
+	\end{tabular}}
+	\vspace{0.25em}
+	\begin{itemize}
+		\item 事实上也可以按有没有立即数再分一轮，但是太麻烦了，代码实现上差别不大。
+	\end{itemize}
+	\keyline{这样分完，译码、执行、访存三个阶段要处理什么就比较清楚。}
+\end{frame}
+
+% ========== 六阶段总览 ==========
+\begin{frame}[t]{六个阶段}
+	\kp{数据通路 · 每个周期一条指令从取指走到更新 PC}
+	\begin{columns}[T]
+		\column{0.44\textwidth}
+			\centering
+			\includegraphics[width=0.95\linewidth]{SEQ.png}
+		\column{0.50\textwidth}
+			\small
+			\begin{itemize}
+				\item 取指给字段，译码读寄存器，执行算 ALU，访存读写内存，写回写寄存器，最后更新 PC。
+				\item 图里的 \texttt{valA}, \texttt{valB}, \texttt{valE}, \texttt{valM} 就是我结构体里的暂存值，阶段之间通过它们传数据。
+				\item \texttt{Stat} 在取指和访存阶段被改；主循环看到非 \texttt{AOK} 就停，不再更新 PC。
+			\end{itemize}
+			\vspace{0.2em}
+	\end{columns}
+\end{frame}
+
+% ========== 取指 ==========
+\begin{frame}[t]{取指阶段}
+	\kp{取指 · 各 icode 各取所需的 ifun、rA、rB 与 valC，然后判掉不合法的情况}
+	{\small
+	\begin{itemize}
+		\item 读 1 字节：\texttt{icode = byte0 >> 4}，\texttt{ifun = byte0 \& 15}；\texttt{valP = pc + 1}。
+		\item 再读 1 字节：\texttt{rA = byte1 >> 4}，\texttt{rB = byte1 \& 15}；要立即数再读 8 字节 \texttt{valC}；\texttt{valP} 依次加 1，遇到立即数再加 8。
+		\item 然后判 \texttt{icode}、\texttt{ifun} 和 \texttt{rA}, \texttt{rB} 是否合法，不对就置 \texttt{INS}。
+		\item 读越界置 \texttt{ADR}；\texttt{halt} 在取指末尾置 \texttt{HLT}。
+	\end{itemize}}
+	\vspace{0.2em}
+	{\scriptsize
+	\renewcommand{\arraystretch}{1.15}
+	\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{8.2cm}@{}}
+		\toprule
+		\textbf{需要} & \textbf{指令} \\
+		\midrule
+		寄存器字节 & \texttt{rrmovq}, \texttt{cmovXX}, \texttt{irmovq}, \texttt{rmmovq}, \texttt{mrmovq}, \texttt{OPq}, \texttt{pushq}, \texttt{popq} \\
+		立即数 & \texttt{irmovq}, \texttt{rmmovq}, \texttt{mrmovq}, \texttt{jmp}, \texttt{jXX}, \texttt{call} \\
+		\bottomrule
+	\end{tabular}}
+	\keyline{取指阶段只负责把字节读成这些字段，并对这些字段进行严格判定，具体算什么由后面的阶段处理。}
+\end{frame}
+
+% ========== 不访存 ==========
+\begin{frame}[t]{不需要访存的指令}
+	\kp{第一类 · 不用碰内存，关键是 ALU 的两个输入是什么}
+	\centering
+	\scriptsize
+	\renewcommand{\arraystretch}{1.25}
+	\setlength{\tabcolsep}{5pt}
+	\begin{tabular}{@{}lllll@{}}
+		\toprule
+		\textbf{环节} & \textbf{rrmovq, cmovXX} & \textbf{irmovq} & \textbf{OPq} & \textbf{jmp, jXX} \\
+		\midrule
+		译码 & \texttt{R[rA]} & --- & \texttt{R[rA], R[rB]} & --- \\
+		执行 & \texttt{0+valA; cnd} & \texttt{0+valC} & \texttt{valB OP valA; CC} & \texttt{cnd} \\
+		写回 & \texttt{if cnd: R[rB]=valE} & \texttt{R[rB]=valE} & \texttt{R[rB]=valE} & --- \\
+		更新 & \texttt{valP} & \texttt{valP} & \texttt{valP} & \texttt{cnd?valC:valP} \\
+		\bottomrule
+	\end{tabular}
+	\vspace{0.5em}
+	\begin{itemize}
+		\item \texttt{cmovXX} 用 \texttt{cnd} 决定写不写 \texttt{rB}，\texttt{jXX} 用 \texttt{cnd} 决定跳不跳。
+		\item \texttt{jmp}, \texttt{jXX} 甚至不需要访问除 \texttt{PC} 外的寄存器。
+	\end{itemize}
+	\keyline{根据硬件构造，寄存器、立即数不能直接写回寄存器，须经过 ALU，\texttt{0+valA} 的写法体现硬件上的顺序。}
+\end{frame}
+
+% ========== 只碰栈 ==========
+\begin{frame}[t]{需要访存，但仅操作栈}
+	\kp{第二类 · 地址都由 SP 和常数 8 算出来}
+	\centering
+	\scriptsize
+	\renewcommand{\arraystretch}{1.1}
+	\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{@{}lllll@{}}
+		\toprule
+		\textbf{环节} & \textbf{call} & \textbf{ret} & \textbf{pushq} & \textbf{popq} \\
+		\midrule
+		译码 & \texttt{valB=SP} & \texttt{valA=valB=SP} & \begin{tabular}[c]{@{}l@{}}\texttt{valA=R[rA]}\\\texttt{valB=SP}\end{tabular} & \texttt{valA=valB=SP} \\
+		执行 & \texttt{valB-8} & \texttt{valB+8} & \texttt{valB-8} & \texttt{valB+8} \\
+		访存 & \texttt{M8[valE]=valP} & \texttt{valM=M8[valA]} & \texttt{M8[valE]=valA} & \texttt{valM=M8[valE]} \\
+		写回 & \texttt{SP=valE} & \texttt{SP=valE} & \texttt{SP=valE} & \texttt{SP=valE; R[rA]=valM} \\
+		更新 & \texttt{valC} & \texttt{valM} & \texttt{valP} & \texttt{valP} \\
+		\bottomrule
+	\end{tabular}
+	{\small
+	\begin{itemize}
+		\item \texttt{call}, \texttt{pushq}：先减 SP 再写；\texttt{ret}, \texttt{popq}：先读再把 SP 加回来。
+		\item 所以 \texttt{call} 写回去的是 \texttt{valP}，\texttt{ret} 读出来的是 \texttt{valM}。
+		\item 值得注意的是 \texttt{ALU B} 只能用寄存器堆读出，所以 \texttt{valB=SP}；\texttt{ALU A} 为常数 8，但 \texttt{valB} 不能直接访存，因此还要 \texttt{valA=SP}。
+	\end{itemize}}
+	\redline{\texttt{pushq \%rsp} 压的是旧 SP；\texttt{popq \%rsp} 读出的值覆盖加 8 后的 SP。}
+\end{frame}
+
+% ========== 任意访存 ==========
+\begin{frame}[t]{需要访存，任意访存}
+	\kp{第三类 · 地址 $=$ 基址 $+$ 位移，\texttt{rmmovq} 写内存，\texttt{mrmovq} 读内存}
+	\centering
+	\small
+	\renewcommand{\arraystretch}{1.25}
+	\begin{tabular}{@{}lll@{}}
+		\toprule
+		\textbf{环节} & \textbf{rmmovq} & \textbf{mrmovq} \\
+		\midrule
+		译码 & \texttt{valA=R[rA], valB=R[rB]} & \texttt{valB=R[rB]} \\
+		执行 & \texttt{valB+valC} & \texttt{valB+valC} \\
+		访存 & \texttt{M8[valE]=valA} & \texttt{valM=M8[valE]} \\
+		写回 & --- & \texttt{R[rA]=valM} \\
+		更新 & \texttt{valP} & \texttt{valP} \\
+		\bottomrule
+	\end{tabular}
+	\vspace{0.4em}
+	\begin{itemize}
+		\item 两条指令共用同一条地址计算：\texttt{valE = valB + valC}。
+		\item \texttt{rmmovq} 把 \texttt{valA} 写进内存，\texttt{mrmovq} 把读出的 \texttt{valM} 写回 \texttt{rA}。
+	\end{itemize}
+	\redline{内存越界：\texttt{read\_mem}, \texttt{write\_mem} 置 \texttt{ADR}；这一拍的 \texttt{write\_back} 仍会执行，然后主循环停下。}
+\end{frame}
+
+% ========== 代码地图 ==========
+\begin{frame}[t]{代码结构：六个阶段函数和 CPU 结构体}
+	\kp{源代码 · 阶段之间通过 CPU 结构体里的暂存值传递数据}
+	\centering
+	\footnotesize
+	\renewcommand{\arraystretch}{1.15}
+	\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{@{}lll@{}}
+		\toprule
+		\textbf{阶段} & \textbf{函数} & \textbf{做什么} \\
+		\midrule
+		取指 & \texttt{fetch} & 读字节 $\to$ 各字段；判 \texttt{INS}, \texttt{ADR}, \texttt{HLT} \\
+		译码 & \texttt{decode} & 读寄存器堆 $\to$ \texttt{valA}, \texttt{valB} \\
+		执行 & \texttt{execute} & ALU $\to$ \texttt{valE}；更新 \texttt{CC}, \texttt{cnd} \\
+		访存 & \texttt{memory\_stage} & 读写内存 $\to$ \texttt{valM}；越界 \texttt{ADR} \\
+		写回 & \texttt{write\_back} & 写 \texttt{dstE}, \texttt{dstM}；注意 \texttt{popq \%rsp} \\
+		更新 & \texttt{update\_pc} & \texttt{valP}, \texttt{valC}, \texttt{valM} 三选一 \\
+		\bottomrule
+	\end{tabular}
+	\vspace{0.5em}
+	\begin{itemize}
+		\item 结构体里还有：\texttt{memory[8192]}、\texttt{reg[16]}、\texttt{pc}、\texttt{stat}，以及条件码 \texttt{zf}, \texttt{sf}, \texttt{of}。
+		\item 阶段之间交接的暂存值：\texttt{valC, valP, valA, valB, valE, valM, icode, ifun, rA, rB, cnd}。
+	\end{itemize}
+	\keyline{每个阶段的输入、计算和输出都在这一页里。}
+\end{frame}
+
+% ========== 测试 ==========
+\begin{frame}[t]{测试：官方 21 个和额外 27 个}
+	\kp{测试 · 官方 test.py 的 21 个用例，加上我补充的 27 个边界用例}
+	\begin{columns}[T]
+		\column{0.40\textwidth}
+			\centering
+			\includegraphics[height=0.62\textheight]{test_result.png}
+		\column{0.56\textwidth}
+			\small
+			\begin{itemize}
+				\item \texttt{make test}：21/21，Base Score 60/60。
+				\item \texttt{make test-extra}：27/27。
+				\item 额外覆盖：\texttt{OF} 和条件码、所有 \texttt{cmovXX} 和 \texttt{jXX} 条件、64 位回绕、非对齐访存、嵌套 \texttt{call} 和 \texttt{ret}、非法指令、\texttt{ADR} 边界。
+				\item 期望值由独立的 Y86-64 模拟器生成，没有用 \texttt{./cpu} 自己的输出当答案。
+			\end{itemize}
+	\end{columns}
+	\keyline{官方 21 个和额外 27 个现在都通过。}
+\end{frame}
+
+\section{描述印象深刻的地方}
+
+% ========== 印象深刻 ==========
+\begin{frame}[t]{实现时印象比较深的地方}
+	\kp{实现 · 有些地方课本和 pdf 没有讲清楚，只能自己定}
+	{\footnotesize
+	\begin{itemize}
+		\item 我大二下学过逆向，对 ARM64 的恒零寄存器 \texttt{xzr} 比较熟悉；CS:APP 只说 Y86-64 没有 \texttt{r15}，但结构体是 \texttt{uint64\_t reg[16]}，我干脆把它视为恒零，译码开头和写回末尾置 0，取指时仍然严格判哪个 \texttt{rA}, \texttt{rB} 应该为 \texttt{F}。
+		\item 我绝大部分时间花在看仓库已有的代码和查取指阶段的判定规则上；课本和单页 pdf 只说明 \texttt{ifun} 对应什么，没有说不对应就是 \texttt{INS}，\texttt{nop}, \texttt{halt} 的 \texttt{ifun} 不为 0 也没讲，最后我按严格判定写。
+		\item 我不知道 cpu 的初始化是怎么样的，课本和 pdf 也没讲；我在取指阶段把 \texttt{rA}, \texttt{rB} 置成 \texttt{RNONE}、\texttt{valC} 置 0，在译码阶段把 \texttt{valA}, \texttt{valB} 置 0。
+		\item 我有点忘了 \texttt{zf}, \texttt{sf}, \texttt{of} 在什么指令、什么阶段更新，也不知道 \texttt{cpu->cnd} 要不要每周期初始化；最后在课本里确认它们只在 \texttt{I\_ALU} 更新，其他情况不清零，\texttt{of} 只在 \texttt{addq}, \texttt{subq} 时按溢出更新，\texttt{cnd} 每周期初始化为 0，只有 \texttt{I\_RRMOVQ} 和 \texttt{I\_JMP} 才用 \texttt{ifun} 更新。
+	\end{itemize}}
+\end{frame}
+
+
+\section{演示.yo 程序}
+
+% ========== 演示程序 ==========
+\begin{frame}[fragile,t]{现场演示：abs-asum-jmp.yo}
+	\kp{演示 · \texttt{absSum} 求数组绝对值之和；和 \texttt{abs-asum-cmov.yo} 的区别只是用 \texttt{jXX} 跳转}
+	\begin{lstlisting}
+absSum: irmovq $8,%r8           # Constant 8
+        irmovq $1,%r9           # Constant 1
+        xorq %rax,%rax          # sum = 0
+        andq %rsi,%rsi          # Set condition codes
+        jmp test
+loop:   mrmovq (%rdi),%r10      # x = *start
+        xorq %r11,%r11          # Constant 0
+        subq %r10,%r11          # -x
+        jle pos                 # Skip if -x <= 0
+        rrmovq %r11,%r10        # x = -x
+pos:    addq %r10,%rax          # Add to sum
+        addq %r8,%rdi           # start++
+        subq %r9,%rsi           # count--
+test:   jne loop                # Stop when 0
+        ret
+\end{lstlisting}
+\end{frame}
+
+% ========== 控制流 ==========
+\begin{frame}[t]{控制流}
+	\kp{演示 · 从地址 0 进入程序，然后调用 main}
+	\centering
+	{\footnotesize 调用链：\texttt{0} $\to$ \texttt{call main} $\to$ \texttt{main} $\to$ \texttt{call absSum} $\to$ \texttt{absSum} $\to$ \texttt{jmp test}\par}
+	\vspace{0.2em}
+	\begin{tikzpicture}[>=latex, scale=0.95, transform shape,
+		box/.style={draw, rounded corners=2pt, align=center, font=\tiny,
+			fill=blue!4, minimum width=1.8cm, minimum height=0.62cm},
+		lab/.style={font=\tiny, inner sep=2pt}]
+		\node[box] (test) at (0,1.1) {\texttt{test: jne loop}};
+		\node[box] (loop) at (-3.2,0) {\texttt{loop: 取 $x$}\\ 算 $0-x$};
+		\node[box] (neg) at (-3.2,-1.6) {\texttt{rrmovq \%r11,\%r10}\\ {\tiny $x=-x$}};
+		\node[box] (pos) at (0,-1.6) {\texttt{pos: 累加}\\ 指针 $+8$\\ count $-1$};
+		\node[box] (ret) at (3.2,1.1) {\texttt{ret}\\ 回 \texttt{main}};
+		\node[box] (halt) at (3.2,-0.8) {\texttt{halt}};
+		\draw[->] (test) -- (loop) node[midway,above,lab]{count $\ne 0$};
+		\draw[->] (loop) -- (pos) node[midway,above,lab,fill=white]{$x\ge0$（\texttt{jle}）};
+		\draw[->] (loop) -- (neg) node[midway,right,lab]{$x<0$};
+		\draw[->] (neg) -- (pos);
+		\draw[->] (pos) -- (test) node[midway,right,lab]{下一轮};
+		\draw[->] (test) -- (ret) node[midway,above,lab]{count $=0$};
+		\draw[->] (ret) -- (halt) node[midway,right,lab]{\texttt{main} 的 \texttt{ret}};
+	\end{tikzpicture}
+	\keyline{\texttt{pos} 里 count 减 1，\texttt{test} 用得到的 Z 判断是否继续；\texttt{loop} 用 \texttt{subq} 得到 0-x 的条件码，\texttt{jle} 即若 0 $\le$ x 则跳过取反。}
+\end{frame}
+
+\section{展示源代码}
+
+% ========== 展示源代码 ==========
+\begin{frame}[t]{展示源代码}
+	\vfill
+	\centering
+	{\large 现在我展示代码，请在六个阶段中选择一个阶段，\\ 我细粒度地描述关键的数据结构和方法。}
+	\vfill
+\end{frame}
+
+\end{document}

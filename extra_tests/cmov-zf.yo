@@ -1,0 +1,17 @@
+                            | # cmov-zf - ZF=1, SF=0, OF=0: le/e/ge true; l/ne/g false.
+0x000: 30f0aa00000000000000 | 	irmovq $0xAA, %rax
+0x00a: 6311                 | 	xorq %rcx, %rcx
+0x00c: 30f81111000000000000 | 	irmovq $0x1111, %r8
+0x016: 30f91111000000000000 | 	irmovq $0x1111, %r9
+0x020: 30fa1111000000000000 | 	irmovq $0x1111, %r10
+0x02a: 30fb1111000000000000 | 	irmovq $0x1111, %r11
+0x034: 30fc1111000000000000 | 	irmovq $0x1111, %r12
+0x03e: 30fd1111000000000000 | 	irmovq $0x1111, %r13
+0x048: 2108                 | 	cmovle %rax, %r8
+0x04a: 2209                 | 	cmovl %rax, %r9
+0x04c: 230a                 | 	cmove %rax, %r10
+0x04e: 240b                 | 	cmovne %rax, %r11
+0x050: 250c                 | 	cmovge %rax, %r12
+0x052: 260d                 | 	cmovg %rax, %r13
+0x054: 200e                 | 	rrmovq %rax, %r14
+0x056: 00                   | 	halt

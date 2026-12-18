@@ -1,0 +1,9 @@
+                            | # of-addq - Overflow from adding 1 to INT64_MAX; jg is taken only when OF is set.
+0x000: 30f20100000000000000 | 	irmovq $1, %rdx
+0x00a: 30f0ffffffffffffff7f | 	irmovq $0x7fffffffffffffff, %rax
+0x014: 6020                 | 	addq %rdx, %rax
+0x016: 762a00000000000000   | 	jg taken
+0x01f: 30f11111000000000000 | 	irmovq $0x1111, %rcx
+0x029: 00                   | 	halt
+0x02a: 30f12222000000000000 | 	irmovq $0x2222, %rcx
+0x034: 00                   | 	halt

@@ -1,0 +1,12 @@
+                            | # of-logic - andq must clear a previously set OF even when SF is 0 afterwards.
+0x000: 30f20100000000000000 | 	irmovq $1, %rdx
+0x00a: 30f0ffffffffffffff7f | 	irmovq $0x7fffffffffffffff, %rax
+0x014: 6020                 | 	addq %rdx, %rax
+0x016: 30f80f0f0f0f0f0f0f0f | 	irmovq $0x0f0f0f0f0f0f0f0f, %r8
+0x020: 30f9ff00ff00ff00ff00 | 	irmovq $0x00ff00ff00ff00ff, %r9
+0x02a: 6298                 | 	andq %r9, %r8
+0x02c: 724000000000000000   | 	jl bad
+0x035: 30fa0100000000000000 | 	irmovq $1, %r10
+0x03f: 00                   | 	halt
+0x040: 30fa0200000000000000 | 	irmovq $2, %r10
+0x04a: 00                   | 	halt

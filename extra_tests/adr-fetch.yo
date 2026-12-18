@@ -1,0 +1,4 @@
+                            | # adr-fetch - call to 8192 succeeds; the next fetch then gets ADR.
+0x000: 30f40001000000000000 | 	irmovq $0x100, %rsp
+0x00a: 800020000000000000   | 	call 0x2000
+0x013: 00                   | 	halt

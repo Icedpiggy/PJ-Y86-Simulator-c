@@ -1,0 +1,10 @@
+                            | # nested-call - Nested call/ret, return addresses on a non-zero stack.
+0x000: 30f40003000000000000 | 	irmovq $0x300, %rsp
+0x00a: 801400000000000000   | 	call f1
+0x013: 00                   | 	halt
+0x014: 30f21000000000000000 | 	irmovq $0x10, %rdx
+0x01e: 802a00000000000000   | 	call f2
+0x027: 6020                 | 	addq %rdx, %rax
+0x029: 90                   | 	ret
+0x02a: 30f00500000000000000 | 	irmovq $5, %rax
+0x034: 90                   | 	ret

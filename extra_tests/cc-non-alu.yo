@@ -1,0 +1,19 @@
+                            | # cc-non-alu - Non-ALU instructions must not change the condition codes.
+0x000: 30f40001000000000000 | 	irmovq $0x100, %rsp
+0x00a: 30f0ffffffffffffffff | 	irmovq $-1, %rax
+0x014: 6000                 | 	addq %rax, %rax
+0x016: 30f30500000000000000 | 	irmovq $5, %rbx
+0x020: 2031                 | 	rrmovq %rbx, %rcx
+0x022: 30f22a00000000000000 | 	irmovq $42, %rdx
+0x02c: a02f                 | 	pushq %rdx
+0x02e: b07f                 | 	popq %rdi
+0x030: 30f03d00000000000000 | 	irmovq $after, %rax
+0x03a: a00f                 | 	pushq %rax
+0x03c: 90                   | 	ret
+0x03d: 40740000000000000000 | 	rmmovq %rdi, 0(%rsp)
+0x047: 50640000000000000000 | 	mrmovq 0(%rsp), %rsi
+0x051: 726500000000000000   | 	jl good
+0x05a: 30f80200000000000000 | 	irmovq $2, %r8
+0x064: 00                   | 	halt
+0x065: 30f80100000000000000 | 	irmovq $1, %r8
+0x06f: 00                   | 	halt

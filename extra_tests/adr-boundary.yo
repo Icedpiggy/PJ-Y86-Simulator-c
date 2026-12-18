@@ -1,0 +1,9 @@
+                            | # adr-boundary - A word ending exactly at 8192 is valid; crossing it is not.
+0x000: 30f0f81f000000000000 | 	irmovq $0x1ff8, %rax
+0x00a: 30f28877665544332211 | 	irmovq $0x1122334455667788, %rdx
+0x014: 40200000000000000000 | 	rmmovq %rdx, 0(%rax)
+0x01e: 50100000000000000000 | 	mrmovq 0(%rax), %rcx
+0x028: 30f80100000000000000 | 	irmovq $1, %r8
+0x032: 6080                 | 	addq %r8, %rax
+0x034: 40200000000000000000 | 	rmmovq %rdx, 0(%rax)
+0x03e: 00                   | 	halt

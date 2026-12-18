@@ -119,7 +119,12 @@ void execute(CPU *cpu)
         int signA = (int64_t)cpu->valA < 0, signB = (int64_t)cpu->valB < 0, signE = (int64_t)cpu->valE < 0;
         cpu->zf = cpu->valE == 0;
         cpu->sf = signE;
-        cpu->of = cpu->ifun == 0 ? (signA == signB) && (signE != signA) : 0;
+        if (cpu->ifun == 0)
+            cpu->of = (signA == signB) && (signE != signA);
+        else if (cpu->ifun == 1)
+            cpu->of = (signA != signB) && (signE != signB);
+        else
+            cpu->of = 0;
         break;
     case I_JMP:
         cpu->cnd = check_cond(cpu, cpu->ifun);

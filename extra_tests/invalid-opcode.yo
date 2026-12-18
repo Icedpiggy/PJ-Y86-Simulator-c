@@ -1,0 +1,5 @@
+                            | # invalid-opcode - icode 0xC is not a legal Y86-64 instruction.
+0x000: 30f00100000000000000 | 	irmovq $1, %rax
+0x00a: c0                   | 	.byte 0xC0
+0x00b: 30f30200000000000000 | 	irmovq $2, %rbx
+0x015: 00                   | 	halt

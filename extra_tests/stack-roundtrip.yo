@@ -1,0 +1,12 @@
+                            | # stack-roundtrip - pushq/popq round trip and stack pointer restoration.
+0x000: 30f40001000000000000 | 	irmovq $0x100, %rsp
+0x00a: 30f01111000000000000 | 	irmovq $0x1111, %rax
+0x014: 30f32222000000000000 | 	irmovq $0x2222, %rbx
+0x01e: 30f13333000000000000 | 	irmovq $0x3333, %rcx
+0x028: a00f                 | 	pushq %rax
+0x02a: a03f                 | 	pushq %rbx
+0x02c: a01f                 | 	pushq %rcx
+0x02e: b02f                 | 	popq %rdx
+0x030: b06f                 | 	popq %rsi
+0x032: b07f                 | 	popq %rdi
+0x034: 00                   | 	halt

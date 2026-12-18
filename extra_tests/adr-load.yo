@@ -1,0 +1,6 @@
+                            | # adr-load - Load from address 8192 is out of bounds; writeback still stores valM=0.
+0x000: 30f00020000000000000 | 	irmovq $0x2000, %rax
+0x00a: 30f25500000000000000 | 	irmovq $0x55, %rdx
+0x014: 50200000000000000000 | 	mrmovq 0(%rax), %rdx
+0x01e: 30f30100000000000000 | 	irmovq $1, %rbx
+0x028: 00                   | 	halt

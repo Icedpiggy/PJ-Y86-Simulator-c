@@ -1,0 +1,6 @@
+                            | # negative-disp - Negative displacement is sign-extended.
+0x000: 30f30002000000000000 | 	irmovq $0x200, %rbx
+0x00a: 30f08877665544332211 | 	irmovq $0x1122334455667788, %rax
+0x014: 4003f0ffffffffffffff | 	rmmovq %rax, -16(%rbx)
+0x01e: 5013f0ffffffffffffff | 	mrmovq -16(%rbx), %rcx
+0x028: 00                   | 	halt

@@ -1,0 +1,8 @@
+                            | # memory-endian - Little-endian 8-byte store and unaligned reload.
+0x000: 30f0efcdab8967452301 | 	irmovq $0x0123456789abcdef, %rax
+0x00a: 30f20002000000000000 | 	irmovq $0x200, %rdx
+0x014: 40020000000000000000 | 	rmmovq %rax, 0(%rdx)
+0x01e: 50120000000000000000 | 	mrmovq 0(%rdx), %rcx
+0x028: 30f30202000000000000 | 	irmovq $0x202, %rbx
+0x032: 50630000000000000000 | 	mrmovq 0(%rbx), %rsi
+0x03c: 00                   | 	halt

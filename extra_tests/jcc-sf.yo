@@ -1,0 +1,19 @@
+                            | # jcc-sf - ZF=0, SF^OF=1: le/l/ne taken; e/ge/g not taken.
+0x000: 30f0ffffffffffffffff | 	irmovq $-1, %rax
+0x00a: 6000                 | 	addq %rax, %rax
+0x00c: 712000000000000000   | 	jle t1
+0x015: 30f80200000000000000 | 	irmovq $2, %r8
+0x01f: 00                   | 	halt
+0x020: 723400000000000000   | 	jl t2
+0x029: 30f80200000000000000 | 	irmovq $2, %r8
+0x033: 00                   | 	halt
+0x034: 744800000000000000   | 	jne t3
+0x03d: 30f80200000000000000 | 	irmovq $2, %r8
+0x047: 00                   | 	halt
+0x048: 736e00000000000000   | 	je bad
+0x051: 756e00000000000000   | 	jge bad
+0x05a: 766e00000000000000   | 	jg bad
+0x063: 30f80100000000000000 | 	irmovq $1, %r8
+0x06d: 00                   | 	halt
+0x06e: 30f80200000000000000 | 	irmovq $2, %r8
+0x078: 00                   | 	halt

@@ -1,0 +1,9 @@
+                            | # alu-wrap - 64-bit wraparound for addq/subq and flag reset for the logic ops.
+0x000: 30f0ffffffffffffffff | 	irmovq $-1, %rax
+0x00a: 30f20100000000000000 | 	irmovq $1, %rdx
+0x014: 6020                 | 	addq %rdx, %rax
+0x016: 30f10000000000000000 | 	irmovq $0, %rcx
+0x020: 6121                 | 	subq %rdx, %rcx
+0x022: 6210                 | 	andq %rcx, %rax
+0x024: 6311                 | 	xorq %rcx, %rcx
+0x026: 00                   | 	halt
